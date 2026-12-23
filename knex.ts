@@ -31,6 +31,7 @@ export type { Knex, QueryBuilder, Transaction } from "./knex/knex.ts";
 export {
   applySchema,
   createEncryption,
+  keepUpdatedAt,
   PG_GT,
   PG_GT_BI,
   PG_GTE,

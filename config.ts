@@ -1,6 +1,7 @@
 import { join } from "jsr:@std/path";
 import { cacheHandler, stringKey } from "./cache.ts";
 import { logger } from "./log.ts";
+import { isProductionModeEnabled } from "./service.ts";
 
 type Config = {
   type: "secret" | "environment" | "default";
@@ -68,6 +69,10 @@ export function configBoolean(name: string, defaultValue = false) {
  * Gets the site secret for cryptographic operations.
  */
 export function getSiteSecret() {
-  const siteSecret = configString("SITE_SECRET", "Or1KSITOYyT1c4VsaiSZ");
-  return siteSecret;
+  const siteSecret = configString("SITE_SECRET");
+  // the development secret is public, it must never sign production tokens
+  if (!siteSecret && isProductionModeEnabled) {
+    throw new Error("site_secret is not set");
+  }
+  return siteSecret || "Or1KSITOYyT1c4VsaiSZ";
 }

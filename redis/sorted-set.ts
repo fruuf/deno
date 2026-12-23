@@ -139,6 +139,26 @@ export function rzrangebyscore(
   );
 }
 
+const LEASE = `
+local item = redis.call("ZRANGEBYSCORE", KEYS[1], 0, ARGV[1], "LIMIT", 0, 1)[1]
+if item then redis.call("ZADD", KEYS[1], ARGV[2], item) end
+return item
+`;
+
+/** moves the element with the lowest score from 0 to max (inclusive) to a new score and returns it, or null if there is none */
+export function rzlease(
+  clientName: string,
+  key: string,
+  max: number,
+  score: number,
+): Promise<string | null> {
+  return multiOperation(
+    clientName,
+    key,
+    (redis, nextKey) => redis.eval(LEASE, 1, nextKey, max, score),
+  );
+}
+
 /** removes members from a sorted set and returns how many elements were removed */
 export function rzrem(
   clientName: string,

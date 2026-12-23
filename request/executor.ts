@@ -69,7 +69,8 @@ export async function executeRequest(
     const text = await response.text();
 
     if (response.status >= 400) {
-      logger.info("request_error", { error: text, headers });
+      // no headers: they carry credentials
+      logger.info("request_error", { error: text, status: response.status });
     }
 
     return text;
@@ -131,8 +132,15 @@ function parseXmlResponse(text: string): Promise<Json> {
  */
 export function createRequestSpan(method: Method, url: string) {
   return tracer.startSpan("request", {
-    attributes: { method, url },
+    attributes: { method, url: withoutQuery(url) },
   });
+}
+
+/**
+ * The url as it is safe to log: api keys are passed in the query string.
+ */
+export function withoutQuery(url: string) {
+  return url.split("?")[0];
 }
 
 /**

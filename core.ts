@@ -211,6 +211,7 @@ export {
   repeatUntilShutdown,
   shutdownStream,
   subscribeUntilComplete,
+  TEST_HTTP_PORT,
   testDependencies,
   triggerShutdown,
 } from "./service.ts";

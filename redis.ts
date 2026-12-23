@@ -25,6 +25,7 @@ export {
   rincrbyfloat,
   rkeys,
   rset,
+  rsetnx,
   rttl,
 } from "./redis/multi.ts";
 export { redisQueue } from "./redis/queue.ts";
@@ -36,6 +37,7 @@ export {
   rzadd,
   rzcard,
   rzincrby,
+  rzlease,
   rzpopmax,
   rzpopmin,
   rzrange,

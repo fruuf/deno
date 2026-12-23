@@ -50,7 +50,7 @@ export class ServiceError extends SafeError {
   host: string;
   plugin?: string;
   constructor(method: string, host: string, plugin?: string) {
-    super(`method ${method} on host ${host} failed`, "serviceError");
+    super("serviceError", `method ${method} on host ${host} failed`);
     this.method = method;
     this.host = host;
     this.plugin = plugin;
@@ -63,7 +63,7 @@ export class ServiceDisabledError extends SafeError {
   host: string;
   plugin?: string;
   constructor(method: string, host: string, plugin?: string) {
-    super(`method ${method} on host ${host} disabled`, "serviceDisabled");
+    super("serviceDisabled", `method ${method} on host ${host} disabled`);
     this.method = method;
     this.host = host;
     this.plugin = plugin;
@@ -78,8 +78,8 @@ export class ServiceTimeoutError extends SafeError {
   plugin?: string;
   constructor(timeout: number, method: string, host: string, plugin?: string) {
     super(
-      `method ${method} on host ${host} timeout (${timeout})`,
       "serviceTimeout",
+      `method ${method} on host ${host} timeout (${timeout})`,
     );
     this.timeout = timeout;
     this.method = method;

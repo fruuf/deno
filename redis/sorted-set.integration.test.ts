@@ -6,6 +6,7 @@ import {
   rzcard,
   rzcount,
   rzincrby,
+  rzlease,
   rzpopmax,
   rzpopmin,
   rzrange,
@@ -94,6 +95,24 @@ describe("sorted set", () => {
 
     const score = await rzscore("test", "rzincrby", "next");
     expect(score).toEqual(30);
+  });
+
+  it("rzlease", async () => {
+    await rzadd("test", "rzlease", [
+      [10, "first"],
+      [20, "second"],
+    ]);
+
+    const leases = await Promise.all(
+      Array.from({ length: 20 }, () => rzlease("test", "rzlease", 10, 30)),
+    );
+
+    expect(leases.filter((item) => item === "first").length).toEqual(1);
+    expect(leases.filter((item) => item === null).length).toEqual(19);
+    expect(await rzrange("test", "rzlease", 0, 2)).toEqual([
+      ["second", 20],
+      ["first", 30],
+    ]);
   });
 
   it("rzpopmax", async () => {

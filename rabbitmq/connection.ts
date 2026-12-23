@@ -1,4 +1,3 @@
-// @ts-types="npm:@types/amqplib"
 import { ChannelModel, connect } from "npm:amqplib";
 import {
   catchError,
@@ -37,7 +36,6 @@ export const ensureConnection = cacheObservable(
           frameMax: 0,
           heartbeat: 10,
         },
-        { rejectUnauthorized: false },
       );
 
       connection.on("error", (error: Error) => observer.error(error));

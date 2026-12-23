@@ -31,6 +31,9 @@ export { pgQuery, pgUnique } from "./pg/indexes.ts";
 // Re-export query helpers
 export { pgMostRecent } from "./pg/most-recent.ts";
 
+// Re-export the updated_at helper for backfills
+export { keepUpdatedAt } from "./pg/updated-at.ts";
+
 // Re-export batch helpers
 export { pgBatchInsert, pgBatchUpdate, pgBatchUpsert } from "./pg/batch.ts";
 export type { Returning } from "./pg/batch.ts";

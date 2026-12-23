@@ -13,6 +13,7 @@ import {
   executeRequest,
   parseResponse,
   setSpanStatus,
+  withoutQuery,
 } from "./executor.ts";
 import { Method, RequestOptions, RequestParseError } from "./types.ts";
 
@@ -126,7 +127,7 @@ export async function request<Schema extends ParserType>(
     } catch (e) {
       if (e instanceof ParseError) {
         logger.info("invalid_schema", {
-          url,
+          url: withoutQuery(url),
           method,
           parseError: e.parseError,
           data: responseData,

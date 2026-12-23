@@ -1,6 +1,6 @@
-import { Context, Env, Handler, Hono, Next } from "jsr:@hono/hono";
-import { getConnInfo } from "jsr:@hono/hono/deno";
-import { FC, jsx } from "jsr:@hono/hono/jsx";
+import { Context, Env, Handler, Hono, Next } from "jsr:@hono/hono@4";
+import { getConnInfo } from "jsr:@hono/hono@4/deno";
+import { FC, jsx } from "jsr:@hono/hono@4/jsx";
 import { delay, take } from "npm:rxjs/operators";
 import { errorHandler, SafeError } from "./error.ts";
 import { SchemaType, validateSchema } from "./schema.ts";
@@ -13,8 +13,10 @@ import {
   TEST_HTTP_PORT,
 } from "./service.ts";
 
-export { getCookie, setCookie } from "jsr:@hono/hono/cookie";
-export type { FC, PropsWithChildren } from "jsr:@hono/hono/jsx";
+export { bodyLimit } from "jsr:@hono/hono@4/body-limit";
+export { getCookie, setCookie } from "jsr:@hono/hono@4/cookie";
+export { secureHeaders } from "jsr:@hono/hono@4/secure-headers";
+export type { FC, PropsWithChildren } from "jsr:@hono/hono@4/jsx";
 export type { Context, Env, Handler, Next };
 
 const middleware = completeHandlerBeforeShutdown((_c, next: Next) => next());

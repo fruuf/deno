@@ -1,4 +1,3 @@
-// @ts-types="npm:@types/amqplib"
 import { Channel } from "npm:amqplib";
 import {
   catchError,

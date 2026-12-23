@@ -1,9 +1,10 @@
 import { expect } from "jsr:@std/expect/expect";
 import { after, before, describe, it } from "jsr:@std/testing/bdd";
 import { randomString, uuid, wait } from "../util.ts";
-import { getKnex, setupKnex } from "./knex.ts";
+import { getKnex, knexTransaction, setupKnex } from "./knex.ts";
 import {
   applySchema,
+  keepUpdatedAt,
   pgBoolean,
   pgDate,
   pgDecimal,
@@ -663,6 +664,99 @@ describe("pg", () => {
 
     expect(Number(nextBlock.updated_at))
       .toBe(Number(updatedTransfer.updated_at));
+  });
+
+  it("keeps updated_at inside a keepUpdatedAt transaction", async () => {
+    const knex = getKnex("test");
+
+    const blockId = uuid();
+    const [block] = await knex<TableBlock>("block")
+      .insert({
+        id: blockId,
+        parent_id: blockId,
+        active: true,
+        block_number: Math.floor(Math.random() * 1e12),
+        block_slot: Math.floor(Math.random() * 1e12),
+        block_hash: randomString(),
+        block_at: new Date(),
+      })
+      .returning("*");
+
+    const [transaction] = await knex<TableTransaction>("transaction")
+      .insert({ block_id: block.id, transaction_hash: randomString() })
+      .returning("*");
+
+    const [transfer] = await knex<TableTransfer>("transfer")
+      .insert({
+        transaction_id: transaction.id,
+        accounted: false,
+        amount: BigInt(0),
+        contract: "",
+        input: 0,
+        output: 0,
+      })
+      .returning("*");
+
+    // timestamps are compared in milliseconds, so each update gets its own
+    await wait(10);
+
+    // only the block is kept: the transfer its block_hash is forwarded to
+    // changes like on any other update
+    const blockHash = randomString();
+    const [blockOnly] = await knexTransaction("test", async (trx) => {
+      await keepUpdatedAt(trx, tableBlock);
+      return trx<TableBlock>("block")
+        .update("block_hash", blockHash)
+        .where("id", block.id)
+        .returning("*");
+    });
+    const [touchedTransfer] = await knex<TableTransfer>("transfer")
+      .where("id", transfer.id);
+
+    expect(blockOnly.block_hash).toBe(blockHash);
+    expect(Number(blockOnly.updated_at)).toBe(Number(block.updated_at));
+    expect(touchedTransfer.block_hash).toBe(blockHash);
+    expect(Number(touchedTransfer.updated_at))
+      .toBeGreaterThan(Number(transfer.updated_at));
+
+    await wait(10);
+
+    // both tables are kept, so the cascade leaves the transfer alone too
+    const bothHash = randomString();
+    const [keptBlock] = await knexTransaction("test", async (trx) => {
+      await keepUpdatedAt(trx, tableBlock);
+      await keepUpdatedAt(trx, tableTransfer);
+      return trx<TableBlock>("block")
+        .update("block_hash", bothHash)
+        .where("id", block.id)
+        .returning("*");
+    });
+    const [keptTransfer] = await knex<TableTransfer>("transfer")
+      .where("id", transfer.id);
+
+    expect(Number(keptBlock.updated_at)).toBe(Number(block.updated_at));
+    expect(keptTransfer.block_hash).toBe(bothHash);
+    expect(Number(keptTransfer.updated_at))
+      .toBe(Number(touchedTransfer.updated_at));
+
+    await wait(10);
+
+    // the setting ended with its transaction: on a pool of one connection the
+    // next update would still see it otherwise
+    const [nextBlock] = await knexTransaction(
+      "test",
+      (trx) =>
+        trx<TableBlock>("block")
+          .update("block_hash", randomString())
+          .where("id", block.id)
+          .returning("*"),
+    );
+    const [nextTransfer] = await knex<TableTransfer>("transfer")
+      .where("id", transfer.id);
+
+    expect(Number(nextBlock.updated_at))
+      .toBeGreaterThan(Number(block.updated_at));
+    expect(Number(nextTransfer.updated_at)).toBe(Number(nextBlock.updated_at));
   });
 
   it("handles enum columns for user table", async () => {

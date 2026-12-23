@@ -55,7 +55,10 @@ type SafeErrorValue = Unwrap<typeof safeErrorValue>;
 
 function safeErrorEvent(error: SafeError) {
   checkIsSafeError(error);
-  const { message, errorType, ...rest } = error;
+  // The cause is the error underneath, not a field of this one: it is left
+  // out, and not warned about on every error that has one. A cause can also
+  // carry what the error itself leaves out, like the url of a provider.
+  const { message, errorType, cause: _cause, ...rest } = error;
   const next = Object.entries(rest).map(
     ([key, value]): [string, SafeErrorValue] => {
       const nextValue = safeErrorValue(key, value);

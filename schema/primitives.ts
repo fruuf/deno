@@ -54,7 +54,8 @@ export const IntegerSchema: IntegerSchemaType = create({
     if (typeof arg === "string" && /^\-?\d+$/.test(arg)) {
       return Number(arg);
     }
-    if (typeof arg === "number") {
+    // 1e999 in a JSON body parses to Infinity
+    if (typeof arg === "number" && Number.isFinite(arg)) {
       return Math.round(arg);
     }
     throw new IntegerSchemaError(path);
@@ -70,7 +71,7 @@ export const FloatSchema: FloatSchemaType = create({
     if (typeof arg === "string" && /^\-?\d+(\.\d+)?$/.test(arg)) {
       return Number(arg);
     }
-    if (typeof arg === "number") {
+    if (typeof arg === "number" && Number.isFinite(arg)) {
       return arg;
     }
     throw new FloatSchemaError(path);

@@ -201,6 +201,50 @@ export function rset(
 }
 
 /**
+ * Sets a value to a key that does not exist yet, expiring after the duration (milliseconds), and returns if the value was written.
+ */
+export function rsetnx(
+  clientName: string,
+  key: string,
+  value: string | number,
+  duration: number,
+) {
+  return multiOperation(
+    clientName,
+    key,
+    (redis, nextKey) => redis.set(nextKey, value, "PX", duration, "NX"),
+    (result: string | null) => result === "OK",
+  );
+}
+
+// one script, so the check and the write cannot interleave with another client's claim
+const COMPARE_SET = `
+if redis.call("GET", KEYS[1]) ~= ARGV[1] then return 0 end
+if ARGV[2] == nil then redis.call("DEL", KEYS[1]) else redis.call("SET", KEYS[1], ARGV[2]) end
+return 1
+`;
+
+/**
+ * Replaces the value of a key, or deletes the key when no value is given, only if it holds the expected value, and returns if it did.
+ */
+export function rcompareset(
+  clientName: string,
+  key: string,
+  expected: string | number,
+  value?: string | number,
+) {
+  return multiOperation(
+    clientName,
+    key,
+    (redis, nextKey) =>
+      value === undefined
+        ? redis.eval(COMPARE_SET, 1, nextKey, expected)
+        : redis.eval(COMPARE_SET, 1, nextKey, expected, value),
+    (result: number) => result === 1,
+  );
+}
+
+/**
  * Returns the expire time of a key (milliseconds, -1: no expire, -2: key does not exist).
  */
 export function rttl(clientName: string, key: string) {

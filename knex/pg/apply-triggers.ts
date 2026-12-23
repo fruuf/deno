@@ -4,15 +4,56 @@ import { asyncQueue } from "../../queue.ts";
 import { isValue } from "../../util.ts";
 import { Transaction } from "../knex.ts";
 import type { Table } from "./types.ts";
+import { keepUpdatedAtSetting } from "./updated-at.ts";
 import { hash, pgColumnsArray, resolveColumn } from "./utils.ts";
+
+// pg_trigger.tgtype of a row trigger on insert or update
+const TRIGGER_TYPE_BEFORE = 23;
+const TRIGGER_TYPE_AFTER = 21;
+
+type TriggerTable = {
+  table_name: string;
+  trigger_name: string;
+  function_name: string;
+  type: number;
+};
 
 /**
  * Applies database triggers for forward column references to maintain data consistency.
+ *
+ * What a trigger does is in its function, and replacing a function locks no
+ * table. Creating the trigger does, also when it replaces the same one, and
+ * the lock waits for every transaction that has written to the table. One of
+ * those that waits for a table this transaction has altered is a deadlock.
+ * So a trigger is only created where it is missing.
  */
 export async function applyTriggers(
   trx: Transaction,
   tables: Table[],
 ) {
+  const currentTriggers = await trx("pg_trigger")
+    .join("pg_class", "pg_class.oid", "pg_trigger.tgrelid")
+    .join("pg_namespace", "pg_namespace.oid", "pg_class.relnamespace")
+    .join("pg_proc", "pg_proc.oid", "pg_trigger.tgfoid")
+    .select<TriggerTable[]>(
+      "pg_class.relname as table_name",
+      "pg_trigger.tgname as trigger_name",
+      "pg_proc.proname as function_name",
+      "pg_trigger.tgtype as type",
+    )
+    .where("pg_namespace.nspname", "public")
+    .where("pg_trigger.tgisinternal", false)
+    .whereIn("pg_class.relname", tables.map((table) => table.name));
+
+  function hasTrigger(table: string, name: string, type: number) {
+    return currentTriggers.some((trigger) =>
+      trigger.table_name === table &&
+      trigger.trigger_name === name &&
+      trigger.function_name === name &&
+      trigger.type === type
+    );
+  }
+
   const forwardedColumns = tables
     .map((table) => {
       const columns = pgColumnsArray(table.columns);
@@ -73,7 +114,14 @@ export async function applyTriggers(
         (field) =>
           `new."${field.targetKey}" := (select "${field.sourceKey}" from "${field.sourceTable}" where "id" = new."${field.referenceKey}");`,
       )
-      .concat([`new."updated_at" = now();`]);
+      // keepUpdatedAt turns the table's setting on for one transaction. It
+      // reads as null before its first use on a connection and as ''
+      // afterwards
+      .concat([
+        `if coalesce(current_setting('${
+          keepUpdatedAtSetting(table.name)
+        }', true), '') <> 'on' then new."updated_at" = now(); end if;`,
+      ]);
 
     const sourceUpdates = Object.values(
       Object.groupBy(
@@ -91,9 +139,10 @@ export async function applyTriggers(
           targetKey: table.targetKey,
         }));
 
+        // updated_at is left to the target's before trigger, so keepUpdatedAt
+        // on the target table covers the cascade as well
         const sourceHandlerColumn = fields
           .map((field) => `"${field.targetKey}" = new."${field.sourceKey}"`)
-          .concat([`"updated_at" = now()`])
           .join(", ");
 
         const sourceHandlerWhere = fields
@@ -118,12 +167,14 @@ export async function applyTriggers(
     `;
     await trx.raw(query1);
 
-    const query2 = `
-      create or replace trigger "${table.name}_before"
-      before insert or update on "${table.name}"
-      for each row execute function ${table.name}_before();
-    `;
-    await trx.raw(query2);
+    if (!hasTrigger(table.name, `${table.name}_before`, TRIGGER_TYPE_BEFORE)) {
+      const query2 = `
+        create or replace trigger "${table.name}_before"
+        before insert or update on "${table.name}"
+        for each row execute function ${table.name}_before();
+      `;
+      await trx.raw(query2);
+    }
 
     const query3 = `
       create or replace function "${table.name}_after"()
@@ -136,11 +187,13 @@ export async function applyTriggers(
     `;
     await trx.raw(query3);
 
-    const query4 = `
-      create or replace trigger "${table.name}_after"
-      after insert or update on "${table.name}"
-      for each row execute function ${table.name}_after();
-    `;
-    await trx.raw(query4);
+    if (!hasTrigger(table.name, `${table.name}_after`, TRIGGER_TYPE_AFTER)) {
+      const query4 = `
+        create or replace trigger "${table.name}_after"
+        after insert or update on "${table.name}"
+        for each row execute function ${table.name}_after();
+      `;
+      await trx.raw(query4);
+    }
   })));
 }

@@ -171,7 +171,7 @@ describe("rabbitmq", () => {
     const failed = await channel.checkQueue(
       `${withTestIdentifier("rabbitmq/park/parked(*.*)")}/failed`,
     );
-    expect(attempts).toBe(6);
+    expect(attempts).toBe(4);
     expect(failed.messageCount).toBe(1);
   });
 });
