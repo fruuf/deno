@@ -67,7 +67,9 @@ export function pgQuery<
     parameters: PgTableParameters<Table, ParameterColumn>,
   ) => {
     let query = trx<StaticPg<Table>>(`${table.name}`);
-    if (wherePart.bindings.length > 0) {
+    // by the sql, not by the bindings: `{ column: null }` is "is null" and has
+    // no binding
+    if (wherePart.sql.length > 0) {
       query = query.whereRaw(wherePart.sql, wherePart.bindings);
     }
     for (const [key, value] of Object.entries(parameters)) {
