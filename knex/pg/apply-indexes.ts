@@ -77,7 +77,9 @@ export async function applyIndexes(
       const columnStr = columns.map((column) => `"${column}"`);
 
       const where = whereSql(nextIndex.table, nextIndex.where);
-      if (where.bindings.length === 0) {
+      // by the sql, not by the bindings: `{ column: null }` is "is null" and
+      // has no binding
+      if (where.sql.length === 0) {
         const query =
           `create ${typeStr} "${name}" on "${nextIndex.table}" (${columnStr})`;
         logger.info("create_index", { query });
