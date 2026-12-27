@@ -14,6 +14,7 @@ import {
   startWith,
   Subject,
   switchMap,
+  take,
   timer,
 } from "npm:rxjs";
 import { swallowError, timeoutHandler } from "../error.ts";
@@ -24,11 +25,14 @@ import { createAsyncObservable } from "../rxjs/create-async-observable.ts";
  */
 export const isTestModeEnabled = Deno.mainModule.endsWith("test.ts");
 
+/**
+ * Names what a test process makes for itself (a database, a queue): six
+ * characters, the last of 20 random bytes in base58. The last ones because
+ * the first digits of a number written in base58 are not evenly spread.
+ */
 export const TEST_IDENTIFIER = encodeBase58(
-  new Uint8Array(
-    Array(20).fill(0).map(() => Math.floor(Math.random() * 8)),
-  ),
-).toLowerCase().substring(0, 6);
+  crypto.getRandomValues(new Uint8Array(20)),
+).toLowerCase().slice(-6);
 
 function randomPort(min = 1024, max = 65535): number {
   return Math.floor(Math.random() * (max - min + 1)) + min;
@@ -53,13 +57,15 @@ export const isProductionModeEnabled =
 const beforeSubject = new ReplaySubject<null>(1);
 
 /**
- * Delays stream emission until test mode starts.
+ * Delays stream emission until test mode starts. Each item waits for the
+ * start once and lets go: without `take(1)` every item stayed subscribed to
+ * `beforeSubject`, which never completes, for the life of the process.
  */
 export function delayUntilStart<Item>() {
   if (!isTestModeEnabled) return (stream: Observable<Item>) => stream;
   return (stream: Observable<Item>) =>
     stream.pipe(
-      mergeMap((item) => beforeSubject.pipe(map(() => item))),
+      mergeMap((item) => beforeSubject.pipe(take(1), map(() => item))),
     );
 }
 
